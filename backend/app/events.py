@@ -5,7 +5,9 @@ from pydantic import BaseModel,ConfigDict,Field,field_validator
 from .db import connection
 
 
-def utc_now(): return datetime.now(timezone.utc).isoformat()
+def utc_now() -> str:
+    """Return a sortable UTC timestamp for database comparisons."""
+    return datetime.now(timezone.utc).isoformat()
 
 
 def utc_iso(value):
