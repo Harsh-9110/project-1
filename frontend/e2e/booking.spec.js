@@ -76,9 +76,10 @@ test('real browser: registration, filters, ticket lifecycle, organiser CRUD and 
   await expect(page.getByRole('heading',{name:'Manage events.'})).toBeVisible();
   await screenshot(page,'admin');
   await page.getByRole('button',{name:'Create event'}).click();
-  await page.getByLabel('Event code').fill('E2E-NEW');
-  await page.getByLabel('Event name').fill('Browser test event');
-  await page.getByLabel('Venue').fill('Test venue');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Event code').fill('E2E-NEW');
+  await dialog.getByLabel('Event name').fill('Browser test event');
+  await dialog.getByLabel('Venue').fill('Test venue');
   await page.getByLabel('Date and time (local)').fill(localDate(new Date(Date.now()+7*86400000)));
   await page.getByLabel('Ticket price (₹)').fill('250');
   await page.getByLabel('Seats available').fill('10');
