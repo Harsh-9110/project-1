@@ -74,6 +74,8 @@ def create_app(db_path=None, secret=None, admin_email=None, admin_password=None)
         return {'access_token':issue_token(user['id'],signing_key),'token_type':'bearer','role':user['role']}
     @app.get('/api/auth/me')
     def me(user=Depends(current_user)): return user
+    from .events import router as events_router
+    app.include_router(events_router(path,current_user,admin_user))
     return app
 
 app=create_app()
