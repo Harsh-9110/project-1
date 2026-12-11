@@ -1,75 +1,51 @@
-name: Project checks
+name: Book Your Show checks
 on: [push, pull_request]
 permissions:
   contents: read
 jobs:
   backend:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - run: python -m pip install -r requirements.txt
-      - run: python -m pytest -q --cov=app --cov-report=term-missing
-  frontend:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
+    env:
+      DATABASE_URL: postgresql://booking:ci_only_password@localhost:5432/booking_test
+      DIRECT_URL: postgresql://booking:ci_only_password@localhost:5432/booking_test
+      JWT_SECRET: isolated-ci-test-secret-never-used-in-production
+      NODE_ENV: test
+      HUSKY: 0
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: booking
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: booking_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U booking -d booking_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm install
+      - run: npm run prisma:generate -w backend
+      - run: npm run db:deploy -w backend
+      - run: npm run lint
+      - run: npm run typecheck
       - run: npm run build
-  browser:
-    needs: [backend, frontend]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: python -m pip install -r backend/requirements.txt
-      - run: npm install
-        working-directory: frontend
-      - run: npx playwright install --with-deps chromium
-        working-directory: frontend
-      - run: npm run test:e2e
-        working-directory: frontend
+      - name: Run integration suite once tests exist
+        run: |
+          if find backend/tests -name '*.test.ts' -print -quit | grep -q .; then
+            npm test
+          else
+            echo 'Tooling-only phase: no tests exist yet.'
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-evidence
-          path: |
-            frontend/test-results/
-            frontend/playwright-report/
-      - name: Publish verified screenshots and dependency lock
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          git fetch origin main
-          if [ "$(git rev-parse origin/main)" != "$GITHUB_SHA" ]; then
-            echo "A newer commit exists; its run will publish evidence instead."
-            exit 0
-          fi
-          if [ -f docs/screenshots/discover.png ] && [ -f frontend/package-lock.json ] && git ls-files --error-unmatch frontend/package-lock.json >/dev/null 2>&1; then
-            exit 0
-          fi
-          mkdir -p docs/screenshots
-          cp frontend/test-results/screenshots/*.png docs/screenshots/
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add docs/screenshots/*.png frontend/package-lock.json
-          git diff --cached --quiet && exit 0
-          git commit -m 'docs: publish screenshots captured by passing browser tests' -m 'Co-authored-by: ChatGPT <chatgpt@users.noreply.github.com>'
-          git push origin HEAD:main
+          name: backend-coverage
+          path: backend/coverage/
+          if-no-files-found: ignore
