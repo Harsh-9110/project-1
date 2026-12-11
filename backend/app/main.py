@@ -10,7 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .db import connection, initialize
 from .auth import hash_password, verify_password, issue_token, token_user_id
 
-def canonical_email(value):
+def canonical_email(value: str) -> str:
+    """Use one canonical representation for registration and login."""
     return value.strip().lower()
 
 
