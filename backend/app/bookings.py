@@ -14,7 +14,8 @@ def get_booking(db,booking_id):
     if not row: raise HTTPException(404,'Booking not found')
     return dict(row)
 
-def adjust_inventory(db,event_id,delta):
+def adjust_inventory(db, event_id: int, delta: int) -> None:
+    """Adjust inventory inside the caller’s write transaction."""
     db.execute('UPDATE events SET available=available+? WHERE id=?',(delta,event_id))
 
 def router(path,current_user):
